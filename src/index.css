@@ -1,0 +1,13 @@
+@tailwind base;@tailwind components;@tailwind utilities;
+@layer base{
+ html{background:#080F1C;color:#fff;scroll-behavior:smooth;-webkit-font-smoothing:antialiased}
+ body{@apply font-sans font-light}
+ ::selection{background:#087E7D;color:#fff}
+}
+@layer components{
+ .eyebrow{@apply text-[11px] uppercase tracking-wider2 text-titanium}
+ .container-x{@apply mx-auto w-full max-w-[1440px] px-6 md:px-12 lg:px-20}
+ .display{@apply font-serif font-light leading-[1.02] tracking-tight}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@keyframes heroFill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
