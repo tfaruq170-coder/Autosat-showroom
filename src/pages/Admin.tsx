@@ -1,9 +1,11 @@
+
 import { useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { Auth } from '@supabase/auth-ui-react'
 import { ThemeSupa } from '@supabase/auth-ui-shared'
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
 import { supabase } from '@/lib/supabase'
+import AddVehicleForm from '@/components/admin/AddVehicleForm'
 
 type VehicleRow = {
   id: string
@@ -46,7 +48,7 @@ export default function Admin() {
   const [session, setSession] = useState<Session | null>(null)
   const [isAdmin, setIsAdmin] = useState(false)
   const [checking, setChecking] = useState(true)
-  const [page, setPage] = useState<'dashboard' | 'inventory'>('dashboard')
+  const [page, setPage] = useState<'dashboard' | 'inventory' | 'add-vehicle'>('dashboard')
   const [vehicles, setVehicles] = useState<VehicleRow[]>([])
   const [loadingVehicles, setLoadingVehicles] = useState(false)
   const [vehicleError, setVehicleError] = useState('')
@@ -512,6 +514,23 @@ export default function Admin() {
                 </>
               )}
             </motion.section>
+          ) : page === 'add-vehicle' ? (
+            <motion.section
+              key="add-vehicle"
+              variants={pageVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              className="mx-auto max-w-[1440px] px-6 py-14 md:px-12 md:py-20 lg:px-20"
+            >
+              <AddVehicleForm
+                onCancel={() => setPage('dashboard')}
+                onSuccess={() => {
+                  setPage('inventory')
+                  setRefreshKey((value) => value + 1)
+                }}
+              />
+            </motion.section>
           ) : (
             <motion.section
               key="dashboard"
@@ -606,15 +625,18 @@ export default function Admin() {
                   </p>
                 </motion.button>
 
-                <motion.div
+                <motion.button
                   variants={rise}
-                  className="min-h-64 bg-midnight/80 p-8 opacity-75 md:p-9"
+                  onClick={() => setPage('add-vehicle')}
+                  whileHover={{ backgroundColor: '#1A3048' }}
+                  whileTap={{ scale: 0.99 }}
+                  className="group min-h-64 w-full bg-midnight/80 p-8 text-left transition-colors duration-300 md:p-9"
                 >
                   <div className="mb-14 flex items-center justify-between">
                     <span className="text-[10px] tracking-[0.25em] text-titanium">
                       02 / LISTINGS
                     </span>
-                    <span className="text-xl text-titanium/50">＋</span>
+                    <span className="text-xl text-teal">＋</span>
                   </div>
 
                   <h2 className="font-serif text-3xl font-light text-white">
@@ -625,10 +647,10 @@ export default function Admin() {
                     Introduce a vehicle to your showroom.
                   </p>
 
-                  <p className="mt-8 text-[9px] tracking-[0.25em] text-titanium/60">
-                    COMING NEXT
+                  <p className="mt-8 text-[9px] tracking-[0.25em] text-teal">
+                    ADD VEHICLE →
                   </p>
-                </motion.div>
+                </motion.button>
 
                 <motion.div
                   variants={rise}
