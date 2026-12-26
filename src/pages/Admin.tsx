@@ -1,8 +1,8 @@
-
 import { useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { Auth } from '@supabase/auth-ui-react'
 import { ThemeSupa } from '@supabase/auth-ui-shared'
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
 import { supabase } from '@/lib/supabase'
 
 type VehicleRow = {
@@ -19,6 +19,29 @@ type VehicleRow = {
   images: string[] | null
 }
 
+const ease = [0.22, 1, 0.36, 1] as const
+
+const pageVariants = {
+  initial: { opacity: 0, y: 18, filter: 'blur(5px)' },
+  animate: { opacity: 1, y: 0, filter: 'blur(0px)' },
+  exit: { opacity: 0, y: -12, filter: 'blur(3px)' },
+}
+
+const stagger = {
+  animate: {
+    transition: { staggerChildren: 0.09, delayChildren: 0.08 },
+  },
+}
+
+const rise = {
+  initial: { opacity: 0, y: 24 },
+  animate: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.8, ease },
+  },
+}
+
 export default function Admin() {
   const [session, setSession] = useState<Session | null>(null)
   const [isAdmin, setIsAdmin] = useState(false)
@@ -27,6 +50,7 @@ export default function Admin() {
   const [vehicles, setVehicles] = useState<VehicleRow[]>([])
   const [loadingVehicles, setLoadingVehicles] = useState(false)
   const [vehicleError, setVehicleError] = useState('')
+  const [refreshKey, setRefreshKey] = useState(0)
 
   useEffect(() => {
     if (!supabase) {
@@ -39,7 +63,7 @@ export default function Admin() {
     })
 
     const { data: listener } = supabase.auth.onAuthStateChange(
-      (_event, newSession) => setSession(newSession)
+      (_event, newSession) => setSession(newSession),
     )
 
     return () => listener.subscription.unsubscribe()
@@ -80,7 +104,10 @@ export default function Admin() {
 
   useEffect(() => {
     const client = supabase
-    if (!client || !session || !isAdmin || page !== 'inventory') return
+
+    if (!client || !session || !isAdmin || page !== 'inventory') {
+      return
+    }
 
     let active = true
 
@@ -109,19 +136,11 @@ export default function Admin() {
     return () => {
       active = false
     }
-  }, [session, isAdmin, page])
+  }, [session, isAdmin, page, refreshKey])
 
-  if (!supabase) {
-    return (
-      <div className="min-h-screen bg-[#080d10] text-white p-10">
-        Supabase configuration is missing.
-      </div>
-    )
+  const signOut = async () => {
+    if (supabase) await supabase.auth.signOut()
   }
-
-const signOut = async () => {
-  if (supabase) await supabase.auth.signOut()
-}
 
   const formatPrice = (price: number) =>
     new Intl.NumberFormat('en-NG', {
@@ -130,250 +149,527 @@ const signOut = async () => {
       maximumFractionDigits: 0,
     }).format(price)
 
+  if (!supabase) {
+    return (
+      <main className="min-h-screen bg-obsidian p-10 text-white">
+        Supabase configuration is missing.
+      </main>
+    )
+  }
+
   return (
-    <main className="min-h-screen bg-[#080d10] text-[#dce4e5]">
-      <header className="border-b border-white/10 px-6 md:px-12 py-6">
-        <div className="max-w-7xl mx-auto flex justify-between items-center">
-          <a href="/" className="tracking-[0.3em] text-lg font-semibold">
-            AUTOSAT<span className="text-teal-400">.</span>
-          </a>
-          <span className="text-xs tracking-[0.2em] text-white/40">
-            DIGITAL SHOWROOM
-          </span>
-        </div>
-      </header>
-
-      {checking ? (
-        <div className="min-h-[70vh] flex items-center justify-center">
-          <p className="text-teal-400 tracking-widest text-sm">
-            VERIFYING ACCESS...
-          </p>
-        </div>
-      ) : !session ? (
-        <section className="min-h-[80vh] flex items-center justify-center px-5 py-16">
-          <div className="w-full max-w-md">
-            <p className="text-teal-400 text-xs tracking-[0.3em] mb-4">
-              RESTRICTED ACCESS
-            </p>
-            <h1 className="text-4xl md:text-5xl font-light tracking-tight mb-3">
-              Welcome <span className="text-white/40">back.</span>
-            </h1>
-            <p className="text-white/45 text-sm mb-10">
-              Sign in to access your AutoSat management workspace.
-            </p>
-            <div className="border border-white/10 bg-[#10191e] p-6 md:p-8 rounded-sm">
-              <Auth
-                supabaseClient={supabase}
-                view="sign_in"
-                providers={[]}
-                showLinks={false}
-                appearance={{
-                  theme: ThemeSupa,
-                  variables: {
-                    default: {
-                      colors: {
-                        brand: '#48b9aa',
-                        brandAccent: '#319b8e',
-                        inputBackground: '#080d10',
-                        inputBorder: '#29373b',
-                        inputText: '#e0e8e9',
-                        inputLabelText: '#aab7b9',
-                      },
-                      radii: {
-                        inputBorderRadius: '3px',
-                        buttonBorderRadius: '3px',
-                      },
-                    },
-                  },
-                }}
-              />
-            </div>
-            <p className="text-center text-white/25 text-xs mt-8 tracking-wider">
-              AUTOSAT MANAGEMENT PORTAL
-            </p>
-          </div>
-        </section>
-      ) : !isAdmin ? (
-        <section className="min-h-[70vh] flex items-center justify-center p-6">
-          <div className="text-center">
-            <h1 className="text-3xl font-light mb-3">Access restricted</h1>
-            <p className="text-white/45 mb-6">
-              This account does not have administrator privileges.
-            </p>
-            <button onClick={signOut} className="text-teal-400 underline">
-              Sign out
-            </button>
-          </div>
-        </section>
-      ) : page === 'inventory' ? (
-        <section className="max-w-7xl mx-auto px-6 md:px-12 py-16">
-          <button
-            onClick={() => setPage('dashboard')}
-            className="text-teal-400 text-sm mb-10 hover:text-white transition-colors"
-          >
-            ← Back to Dashboard
-          </button>
-
-          <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-5 mb-12">
-            <div>
-              <p className="text-teal-400 text-xs tracking-[0.3em] mb-4">
-                INVENTORY MANAGEMENT
-              </p>
-              <h1 className="text-4xl md:text-5xl font-light">
-                Vehicle <span className="text-white/40">Inventory.</span>
-              </h1>
-              <p className="text-white/45 mt-4">
-                View and manage vehicles in your showroom.
-              </p>
-            </div>
-            <button
-              onClick={() => setPage('inventory')}
-              className="border border-white/15 px-5 py-3 text-sm hover:border-teal-400 transition-colors"
+    <MotionConfig reducedMotion="user" transition={{ duration: 0.75, ease }}>
+      <main className="min-h-screen overflow-hidden bg-obsidian text-platinum">
+        <header className="relative z-10 border-b border-white/[0.09] bg-obsidian/90 px-6 py-6 backdrop-blur-xl md:px-12">
+          <div className="mx-auto flex max-w-[1440px] items-center justify-between">
+            <a
+              href="/"
+              className="group text-lg font-semibold tracking-[0.3em] text-white"
             >
-              Refresh Inventory
-            </button>
+              AUTOSAT
+              <span className="text-ember transition-colors duration-500 group-hover:text-teal">
+                .
+              </span>
+            </a>
+
+            <span className="text-[10px] uppercase tracking-[0.28em] text-titanium">
+              Digital Showroom
+            </span>
           </div>
 
-          {loadingVehicles ? (
-            <p className="text-teal-400 text-sm tracking-widest py-16 text-center">
-              LOADING INVENTORY...
-            </p>
-          ) : vehicleError ? (
-            <div className="border border-red-400/30 bg-red-400/5 p-6 text-red-300">
-              Could not load vehicles: {vehicleError}
-            </div>
-          ) : vehicles.length === 0 ? (
-            <div className="border border-white/10 bg-[#10191e] p-12 text-center">
-              <h2 className="text-2xl font-light mb-3">
-                Your inventory is empty.
-              </h2>
-              <p className="text-white/40 text-sm">
-                Vehicles added to your dealership will appear here.
-              </p>
-            </div>
-          ) : (
-            <>
-              <p className="text-white/40 text-sm mb-6">
-                {vehicles.length} vehicle{vehicles.length === 1 ? '' : 's'} found
-              </p>
+          <motion.div
+            className="absolute bottom-0 left-0 h-px origin-left bg-teal"
+            initial={{ scaleX: 0 }}
+            animate={{ scaleX: 1 }}
+            transition={{ duration: 1.4, ease }}
+          />
+        </header>
 
-              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                {vehicles.map((vehicle) => (
-                  <article
-                    key={vehicle.id}
-                    className="border border-white/10 bg-[#10191e] overflow-hidden"
-                  >
-                    <div className="aspect-[16/10] bg-[#080d10]">
-                      {vehicle.images?.[0] ? (
-                        <img
-                          src={vehicle.images[0]}
-                          alt={`${vehicle.brand} ${vehicle.model}`}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-white/20 text-xs tracking-widest">
-                          NO VEHICLE IMAGE
-                        </div>
-                      )}
-                    </div>
+        <AnimatePresence mode="wait">
+          {checking ? (
+            <motion.section
+              key="checking"
+              variants={pageVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              className="flex min-h-[75vh] items-center justify-center"
+            >
+              <div className="text-center">
+                <motion.div
+                  className="mx-auto mb-5 h-px w-20 origin-left bg-ember"
+                  initial={{ scaleX: 0 }}
+                  animate={{ scaleX: 1 }}
+                  transition={{
+                    duration: 1.2,
+                    repeat: Infinity,
+                    repeatType: 'reverse',
+                    ease,
+                  }}
+                />
 
-                    <div className="p-6">
-                      <div className="flex justify-between items-center gap-3 mb-4">
-                        <span className="text-xs text-teal-400 tracking-widest">
-                          {vehicle.year} · {vehicle.body_type}
-                        </span>
-                        <span className="text-xs border border-white/15 px-2 py-1 text-white/60 uppercase">
-                          {vehicle.status}
-                        </span>
-                      </div>
-
-                      <h2 className="text-xl font-medium mb-2">
-                        {vehicle.brand} {vehicle.model}
-                      </h2>
-
-                      <p className="text-teal-400 text-lg mb-5">
-                        {formatPrice(Number(vehicle.price_ngn))}
-                      </p>
-
-                      <div className="border-t border-white/10 pt-4 space-y-2 text-sm text-white/45">
-                        <p>Mileage: {vehicle.mileage_km?.toLocaleString() ?? 'Not specified'} km</p>
-                        <p>Transmission: {vehicle.transmission}</p>
-                        <p>Fuel: {vehicle.fuel_type}</p>
-                      </div>
-                    </div>
-                  </article>
-                ))}
+                <p className="text-[10px] tracking-[0.32em] text-titanium">
+                  VERIFYING ACCESS
+                </p>
               </div>
-            </>
+            </motion.section>
+          ) : !session ? (
+            <motion.section
+              key="login"
+              variants={pageVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              transition={{ duration: 0.7, ease }}
+              className="flex min-h-[80vh] items-center justify-center px-5 py-16"
+            >
+              <motion.div
+                variants={stagger}
+                initial="initial"
+                animate="animate"
+                className="w-full max-w-md"
+              >
+                <motion.p
+                  variants={rise}
+                  className="mb-5 flex items-center gap-4 text-[10px] uppercase tracking-[0.3em] text-ember"
+                >
+                  <span className="h-px w-9 bg-ember" />
+                  Restricted access
+                </motion.p>
+
+                <motion.h1
+                  variants={rise}
+                  className="mb-3 font-serif text-5xl font-light leading-none text-white md:text-6xl"
+                >
+                  Welcome <span className="text-titanium">back.</span>
+                </motion.h1>
+
+                <motion.p
+                  variants={rise}
+                  className="mb-10 text-sm leading-7 text-titanium"
+                >
+                  Sign in to access your AutoSat management workspace.
+                </motion.p>
+
+                <motion.div
+                  variants={rise}
+                  className="rounded-sm border border-white/[0.09] bg-midnight/70 p-6 shadow-2xl shadow-black/20 backdrop-blur-xl md:p-8"
+                >
+                  <Auth
+                    supabaseClient={supabase}
+                    view="sign_in"
+                    providers={[]}
+                    showLinks={false}
+                    appearance={{
+                      theme: ThemeSupa,
+                      variables: {
+                        default: {
+                          colors: {
+                            brand: '#087E7D',
+                            brandAccent: '#F05232',
+                            inputBackground: '#080F1C',
+                            inputBorder: 'rgba(255,255,255,0.14)',
+                            inputText: '#C1CBD8',
+                            inputLabelText: '#8996A8',
+                          },
+                          radii: {
+                            inputBorderRadius: '2px',
+                            buttonBorderRadius: '2px',
+                          },
+                        },
+                      },
+                    }}
+                  />
+                </motion.div>
+
+                <motion.p
+                  variants={rise}
+                  className="mt-8 text-center text-[9px] tracking-[0.28em] text-titanium/60"
+                >
+                  AUTOSAT MANAGEMENT PORTAL
+                </motion.p>
+              </motion.div>
+            </motion.section>
+          ) : !isAdmin ? (
+            <motion.section
+              key="restricted"
+              variants={pageVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              className="flex min-h-[70vh] items-center justify-center p-6 text-center"
+            >
+              <div>
+                <p className="mb-4 text-[10px] uppercase tracking-[0.3em] text-ember">
+                  Access denied
+                </p>
+
+                <h1 className="mb-3 font-serif text-4xl font-light text-white">
+                  Restricted access.
+                </h1>
+
+                <p className="mb-7 text-sm text-titanium">
+                  This account does not have administrator privileges.
+                </p>
+
+                <button
+                  onClick={signOut}
+                  className="text-xs uppercase tracking-[0.2em] text-teal transition-colors hover:text-ember"
+                >
+                  Sign out
+                </button>
+              </div>
+            </motion.section>
+          ) : page === 'inventory' ? (
+            <motion.section
+              key="inventory"
+              variants={pageVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              transition={{ duration: 0.65, ease }}
+              className="mx-auto max-w-[1440px] px-6 py-14 md:px-12 md:py-20 lg:px-20"
+            >
+              <motion.button
+                onClick={() => setPage('dashboard')}
+                whileHover={{ x: -5, color: '#F05232' }}
+                className="mb-12 text-[10px] uppercase tracking-[0.24em] text-teal transition-colors"
+              >
+                ← Back to Dashboard
+              </motion.button>
+
+              <motion.div
+                variants={stagger}
+                initial="initial"
+                animate="animate"
+                className="mb-12 flex flex-col gap-6 md:flex-row md:items-end md:justify-between"
+              >
+                <div>
+                  <motion.p
+                    variants={rise}
+                    className="mb-5 flex items-center gap-4 text-[10px] uppercase tracking-[0.3em] text-ember"
+                  >
+                    <span className="h-px w-9 bg-ember" />
+                    Inventory management
+                  </motion.p>
+
+                  <motion.h1
+                    variants={rise}
+                    className="font-serif text-5xl font-light leading-none text-white md:text-7xl"
+                  >
+                    Vehicle <span className="text-titanium">Inventory.</span>
+                  </motion.h1>
+
+                  <motion.p
+                    variants={rise}
+                    className="mt-5 text-sm text-titanium"
+                  >
+                    View and manage vehicles in your showroom.
+                  </motion.p>
+                </div>
+
+                <motion.button
+                  variants={rise}
+                  onClick={() => setRefreshKey((value) => value + 1)}
+                  whileHover={{
+                    y: -3,
+                    borderColor: '#087E7D',
+                    color: '#C1CBD8',
+                  }}
+                  whileTap={{ scale: 0.98 }}
+                  className="border border-white/15 px-5 py-3 text-[10px] uppercase tracking-[0.2em] text-titanium transition-colors"
+                >
+                  Refresh inventory ↗
+                </motion.button>
+              </motion.div>
+
+              {loadingVehicles ? (
+                <div className="flex min-h-56 flex-col items-center justify-center">
+                  <motion.div
+                    className="mb-5 h-px w-16 origin-left bg-teal"
+                    initial={{ scaleX: 0 }}
+                    animate={{ scaleX: 1 }}
+                    transition={{
+                      duration: 1,
+                      repeat: Infinity,
+                      repeatType: 'reverse',
+                      ease,
+                    }}
+                  />
+
+                  <p className="text-[10px] tracking-[0.3em] text-titanium">
+                    LOADING INVENTORY
+                  </p>
+                </div>
+              ) : vehicleError ? (
+                <motion.div
+                  variants={rise}
+                  initial="initial"
+                  animate="animate"
+                  className="border border-ember/30 bg-ember/[0.06] p-6 text-sm text-ember"
+                >
+                  Could not load vehicles: {vehicleError}
+                </motion.div>
+              ) : vehicles.length === 0 ? (
+                <motion.div
+                  initial={{ opacity: 0, y: 25 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.9, ease }}
+                  className="relative overflow-hidden border border-white/[0.09] bg-midnight/55 px-6 py-20 text-center"
+                >
+                  <motion.div
+                    className="absolute left-1/2 top-0 h-px w-32 -translate-x-1/2 bg-teal"
+                    initial={{ scaleX: 0 }}
+                    animate={{ scaleX: 1 }}
+                    transition={{ duration: 1.2, delay: 0.3, ease }}
+                  />
+
+                  <p className="mb-5 text-[9px] uppercase tracking-[0.32em] text-ember">
+                    No listings yet
+                  </p>
+
+                  <h2 className="font-serif text-3xl font-light text-white md:text-4xl">
+                    Your inventory is empty.
+                  </h2>
+
+                  <p className="mt-4 text-sm text-titanium">
+                    Vehicles added to your dealership will appear here.
+                  </p>
+                </motion.div>
+              ) : (
+                <>
+                  <p className="mb-7 text-[10px] uppercase tracking-[0.22em] text-titanium">
+                    {vehicles.length} vehicle
+                    {vehicles.length === 1 ? '' : 's'} found
+                  </p>
+
+                  <motion.div
+                    variants={stagger}
+                    initial="initial"
+                    animate="animate"
+                    className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3"
+                  >
+                    {vehicles.map((vehicle) => (
+                      <motion.article
+                        key={vehicle.id}
+                        variants={rise}
+                        whileHover={{
+                          y: -7,
+                          borderColor: 'rgba(8,126,125,0.65)',
+                        }}
+                        transition={{ duration: 0.65, ease }}
+                        className="group overflow-hidden border border-white/[0.09] bg-midnight/55"
+                      >
+                        <div className="relative aspect-[16/10] overflow-hidden bg-obsidian">
+                          {vehicle.images?.[0] ? (
+                            <motion.img
+                              src={vehicle.images[0]}
+                              alt={`${vehicle.brand} ${vehicle.model}`}
+                              className="h-full w-full object-cover"
+                              whileHover={{ scale: 1.055 }}
+                              transition={{ duration: 1.1, ease }}
+                            />
+                          ) : (
+                            <div className="flex h-full items-center justify-center text-[9px] uppercase tracking-[0.25em] text-titanium/50">
+                              No vehicle image
+                            </div>
+                          )}
+
+                          <span className="absolute left-4 top-4 bg-obsidian/80 px-3 py-2 text-[9px] uppercase tracking-[0.18em] text-platinum backdrop-blur">
+                            {vehicle.status}
+                          </span>
+                        </div>
+
+                        <div className="p-6">
+                          <p className="mb-4 text-[9px] uppercase tracking-[0.24em] text-teal">
+                            {vehicle.year}
+                            <span className="px-2 text-titanium">/</span>
+                            {vehicle.body_type}
+                          </p>
+
+                          <h2 className="font-serif text-2xl font-light text-white transition-colors duration-500 group-hover:text-platinum">
+                            {vehicle.brand} {vehicle.model}
+                          </h2>
+
+                          <p className="mt-3 text-lg text-ember">
+                            {formatPrice(Number(vehicle.price_ngn))}
+                          </p>
+
+                          <div className="mt-6 space-y-2 border-t border-white/[0.09] pt-5 text-xs text-titanium">
+                            <p>
+                              Mileage:{' '}
+                              {vehicle.mileage_km?.toLocaleString() ??
+                                'Not specified'}{' '}
+                              km
+                            </p>
+                            <p>Transmission: {vehicle.transmission}</p>
+                            <p>Fuel: {vehicle.fuel_type}</p>
+                          </div>
+                        </div>
+                      </motion.article>
+                    ))}
+                  </motion.div>
+                </>
+              )}
+            </motion.section>
+          ) : (
+            <motion.section
+              key="dashboard"
+              variants={pageVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              transition={{ duration: 0.65, ease }}
+              className="mx-auto max-w-[1440px] px-6 py-14 md:px-12 md:py-20 lg:px-20"
+            >
+              <motion.div
+                variants={stagger}
+                initial="initial"
+                animate="animate"
+                className="mb-16 flex flex-col gap-7 md:flex-row md:items-end md:justify-between"
+              >
+                <div>
+                  <motion.p
+                    variants={rise}
+                    className="mb-5 flex items-center gap-4 text-[10px] uppercase tracking-[0.3em] text-ember"
+                  >
+                    <span className="h-px w-9 bg-ember" />
+                    AutoSat management
+                  </motion.p>
+
+                  <motion.h1
+                    variants={rise}
+                    className="font-serif text-5xl font-light leading-none text-white md:text-7xl"
+                  >
+                    Admin <span className="text-titanium">Workspace.</span>
+                  </motion.h1>
+
+                  <motion.p
+                    variants={rise}
+                    className="mt-5 text-sm text-titanium"
+                  >
+                    Manage your inventory and dealership operations.
+                  </motion.p>
+                </div>
+
+                <motion.button
+                  variants={rise}
+                  onClick={signOut}
+                  whileHover={{
+                    y: -3,
+                    borderColor: '#F05232',
+                    color: '#F05232',
+                  }}
+                  whileTap={{ scale: 0.98 }}
+                  className="border border-white/15 px-6 py-3 text-[10px] uppercase tracking-[0.2em] text-titanium transition-colors"
+                >
+                  Sign out
+                </motion.button>
+              </motion.div>
+
+              <motion.div
+                variants={stagger}
+                initial="initial"
+                animate="animate"
+                className="grid gap-px border border-white/[0.09] bg-white/[0.09] md:grid-cols-3"
+              >
+                <motion.button
+                  variants={rise}
+                  onClick={() => setPage('inventory')}
+                  whileHover={{ backgroundColor: '#1A3048' }}
+                  whileTap={{ scale: 0.99 }}
+                  className="group min-h-64 bg-midnight p-8 text-left transition-colors duration-500 md:p-9"
+                >
+                  <div className="mb-14 flex items-center justify-between">
+                    <span className="text-[10px] tracking-[0.25em] text-ember">
+                      01 / INVENTORY
+                    </span>
+
+                    <motion.span
+                      whileHover={{ x: 5, y: -5 }}
+                      className="text-xl text-teal"
+                    >
+                      ↗
+                    </motion.span>
+                  </div>
+
+                  <h2 className="font-serif text-3xl font-light text-white transition-colors duration-500 group-hover:text-platinum">
+                    Vehicle Inventory
+                  </h2>
+
+                  <p className="mt-3 max-w-xs text-sm leading-6 text-titanium">
+                    Manage your showroom listings and vehicle details.
+                  </p>
+
+                  <p className="mt-8 text-[9px] tracking-[0.25em] text-teal opacity-0 transition-opacity duration-500 group-hover:opacity-100">
+                    OPEN INVENTORY
+                  </p>
+                </motion.button>
+
+                <motion.div
+                  variants={rise}
+                  className="min-h-64 bg-midnight/80 p-8 opacity-75 md:p-9"
+                >
+                  <div className="mb-14 flex items-center justify-between">
+                    <span className="text-[10px] tracking-[0.25em] text-titanium">
+                      02 / LISTINGS
+                    </span>
+                    <span className="text-xl text-titanium/50">＋</span>
+                  </div>
+
+                  <h2 className="font-serif text-3xl font-light text-white">
+                    Add New Vehicle
+                  </h2>
+
+                  <p className="mt-3 max-w-xs text-sm leading-6 text-titanium">
+                    Introduce a vehicle to your showroom.
+                  </p>
+
+                  <p className="mt-8 text-[9px] tracking-[0.25em] text-titanium/60">
+                    COMING NEXT
+                  </p>
+                </motion.div>
+
+                <motion.div
+                  variants={rise}
+                  className="min-h-64 bg-midnight/80 p-8 opacity-75 md:p-9"
+                >
+                  <div className="mb-14 flex items-center justify-between">
+                    <span className="text-[10px] tracking-[0.25em] text-titanium">
+                      03 / WORKSPACE
+                    </span>
+                    <span className="text-xl text-titanium/50">⚙</span>
+                  </div>
+
+                  <h2 className="font-serif text-3xl font-light text-white">
+                    Dealership Settings
+                  </h2>
+
+                  <p className="mt-3 max-w-xs text-sm leading-6 text-titanium">
+                    Manage your dealership workspace.
+                  </p>
+
+                  <p className="mt-8 text-[9px] tracking-[0.25em] text-titanium/60">
+                    COMING NEXT
+                  </p>
+                </motion.div>
+              </motion.div>
+
+              <motion.footer
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ delay: 0.8, duration: 1 }}
+                className="mt-14 border-t border-white/[0.09] pt-8"
+              >
+                <p className="text-[9px] tracking-[0.28em] text-titanium/60">
+                  AUTOSAT <span className="px-2 text-ember">·</span>
+                  SATISFYING AUTOMOBILE DESIRES
+                </p>
+              </motion.footer>
+            </motion.section>
           )}
-        </section>
-      ) : (
-        <section className="max-w-7xl mx-auto px-6 md:px-12 py-16">
-          <div className="flex flex-col md:flex-row md:justify-between md:items-end gap-6 mb-16">
-            <div>
-              <p className="text-teal-400 text-xs tracking-[0.3em] mb-4">
-                AUTOSAT MANAGEMENT
-              </p>
-              <h1 className="text-4xl md:text-5xl font-light tracking-tight">
-                Admin <span className="text-white/40">Workspace.</span>
-              </h1>
-              <p className="text-white/45 mt-4">
-                Manage your inventory and dealership operations.
-              </p>
-            </div>
-            <button
-              onClick={signOut}
-              className="border border-white/15 px-6 py-3 text-sm hover:border-teal-400 hover:text-teal-400 transition-all duration-300"
-            >
-              Sign out
-            </button>
-          </div>
-
-          <div className="grid md:grid-cols-3 gap-5">
-            <button
-              onClick={() => setPage('inventory')}
-              className="text-left group border border-white/10 bg-[#10191e] p-8 hover:border-teal-400/60 transition-all duration-500"
-            >
-              <p className="text-teal-400 text-sm mb-10">01</p>
-              <h2 className="text-xl font-medium mb-3">Vehicle Inventory</h2>
-              <p className="text-white/40 text-sm leading-6">
-                Manage your showroom listings.
-              </p>
-              <p className="text-teal-400 text-xs mt-8 tracking-widest opacity-0 group-hover:opacity-100 transition-opacity">
-                OPEN INVENTORY →
-              </p>
-            </button>
-
-            <div className="border border-white/10 bg-[#10191e] p-8 opacity-70">
-              <p className="text-teal-400 text-sm mb-10">02</p>
-              <h2 className="text-xl font-medium mb-3">Add New Vehicle</h2>
-              <p className="text-white/40 text-sm leading-6">
-                Introduce a vehicle to your showroom.
-              </p>
-              <p className="text-white/30 text-xs mt-8 tracking-widest">
-                COMING NEXT
-              </p>
-            </div>
-
-            <div className="border border-white/10 bg-[#10191e] p-8 opacity-70">
-              <p className="text-teal-400 text-sm mb-10">03</p>
-              <h2 className="text-xl font-medium mb-3">Dealership Settings</h2>
-              <p className="text-white/40 text-sm leading-6">
-                Manage your dealership workspace.
-              </p>
-              <p className="text-white/30 text-xs mt-8 tracking-widest">
-                COMING NEXT
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-12 border-t border-white/10 pt-8">
-            <p className="text-white/30 text-xs tracking-widest">
-              AUTOSAT · SATISFYING AUTOMOBILE DESIRES
-            </p>
-          </div>
-        </section>
-      )}
-    </main>
+        </AnimatePresence>
+      </main>
+    </MotionConfig>
   )
 }
