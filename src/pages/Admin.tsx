@@ -19,6 +19,8 @@ type VehicleRow = {
   fuel_type: string
   status: string
   images: string[] | null
+  trim: string | null
+  description: string | null
 }
 
 const ease = [0.22, 1, 0.36, 1] as const
@@ -48,11 +50,61 @@ export default function Admin() {
   const [session, setSession] = useState<Session | null>(null)
   const [isAdmin, setIsAdmin] = useState(false)
   const [checking, setChecking] = useState(true)
-  const [page, setPage] = useState<'dashboard' | 'inventory' | 'add-vehicle'>('dashboard')
+
+  const [page, setPage] = useState<
+    'dashboard' | 'inventory' | 'add-vehicle' | 'edit-vehicle'
+  >('dashboard')
+
+  const [selectedVehicle, setSelectedVehicle] = useState<VehicleRow | null>(null)
+  const [actionError, setActionError] = useState('')
   const [vehicles, setVehicles] = useState<VehicleRow[]>([])
   const [loadingVehicles, setLoadingVehicles] = useState(false)
   const [vehicleError, setVehicleError] = useState('')
   const [refreshKey, setRefreshKey] = useState(0)
+
+  const toggleVehicleStatus = async (vehicle: VehicleRow) => {
+    if (!supabase) return
+
+    setActionError('')
+
+    const newStatus = vehicle.status === 'sold' ? 'available' : 'sold'
+
+    const { error } = await supabase
+      .from('vehicles')
+      .update({ status: newStatus })
+      .eq('id', vehicle.id)
+
+    if (error) {
+      setActionError(error.message)
+      return
+    }
+
+    setRefreshKey((value) => value + 1)
+  }
+
+  const deleteVehicle = async (vehicle: VehicleRow) => {
+    if (!supabase) return
+
+    const confirmed = window.confirm(
+      `Are you sure you want to delete ${vehicle.brand} ${vehicle.model}?`
+    )
+
+    if (!confirmed) return
+
+    setActionError('')
+
+    const { error } = await supabase
+      .from('vehicles')
+      .delete()
+      .eq('id', vehicle.id)
+
+    if (error) {
+      setActionError(error.message)
+      return
+    }
+
+    setRefreshKey((value) => value + 1)
+  }
 
   useEffect(() => {
     if (!supabase) {
@@ -385,6 +437,12 @@ export default function Admin() {
                 </motion.button>
               </motion.div>
 
+              {actionError && (
+                <div className="mb-7 border border-ember/30 bg-ember/[0.06] p-4 text-sm text-ember">
+                  {actionError}
+                </div>
+              )}
+
               {loadingVehicles ? (
                 <div className="flex min-h-56 flex-col items-center justify-center">
                   <motion.div
@@ -507,6 +565,37 @@ export default function Admin() {
                             <p>Transmission: {vehicle.transmission}</p>
                             <p>Fuel: {vehicle.fuel_type}</p>
                           </div>
+
+                          <div className="mt-6 grid grid-cols-2 gap-3 border-t border-white/[0.09] pt-5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedVehicle(vehicle)
+                                setPage('edit-vehicle')
+                              }}
+                              className="border border-teal/50 px-4 py-3 text-[10px] uppercase tracking-[0.15em] text-teal transition hover:bg-teal hover:text-white"
+                            >
+                              Edit Vehicle
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => toggleVehicleStatus(vehicle)}
+                              className="border border-white/15 px-4 py-3 text-[10px] uppercase tracking-[0.15em] text-platinum transition hover:border-ember hover:text-ember"
+                            >
+                              {vehicle.status === 'sold'
+                                ? 'Mark Available'
+                                : 'Mark Sold'}
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => deleteVehicle(vehicle)}
+                              className="col-span-2 border border-red-500/30 px-4 py-3 text-[10px] uppercase tracking-[0.15em] text-red-400 transition hover:bg-red-500 hover:text-white"
+                            >
+                              Delete Vehicle
+                            </button>
+                          </div>
                         </div>
                       </motion.article>
                     ))}
@@ -526,6 +615,28 @@ export default function Admin() {
               <AddVehicleForm
                 onCancel={() => setPage('dashboard')}
                 onSuccess={() => {
+                  setPage('inventory')
+                  setRefreshKey((value) => value + 1)
+                }}
+              />
+            </motion.section>
+          ) : page === 'edit-vehicle' && selectedVehicle ? (
+            <motion.section
+              key="edit-vehicle"
+              variants={pageVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              className="mx-auto max-w-[1440px] px-6 py-14 md:px-12 md:py-20 lg:px-20"
+            >
+              <AddVehicleForm
+                vehicle={selectedVehicle}
+                onCancel={() => {
+                  setSelectedVehicle(null)
+                  setPage('inventory')
+                }}
+                onSuccess={() => {
+                  setSelectedVehicle(null)
                   setPage('inventory')
                   setRefreshKey((value) => value + 1)
                 }}
