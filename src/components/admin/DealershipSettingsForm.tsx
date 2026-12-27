@@ -138,18 +138,6 @@ export default function DealershipSettingsForm({ onBack }: Props) {
         </p>
       </div>
 
-      {error && (
-        <div className="mb-7 border border-red-500/30 bg-red-500/[0.06] p-4 text-sm text-red-400">
-          {error}
-        </div>
-      )}
-
-      {success && (
-        <div className="mb-7 border border-teal/30 bg-teal/[0.06] p-4 text-sm text-teal">
-          {success}
-        </div>
-      )}
-
       <form onSubmit={handleSubmit} className="space-y-10">
         <section className="border border-white/[0.09] bg-midnight/60 p-6 md:p-9">
           <h2 className="mb-8 font-serif text-2xl font-light text-white">
@@ -263,18 +251,32 @@ export default function DealershipSettingsForm({ onBack }: Props) {
           </div>
         </section>
 
-        <div className="flex flex-wrap items-center justify-between gap-5 border-t border-white/[0.09] pt-8">
-          <p className="text-[10px] uppercase tracking-[0.18em] text-titanium">
-            Changes are saved to your dealership database.
-          </p>
+        <div className="border-t border-white/[0.09] pt-8">
+          {error && (
+            <div className="mb-5 border border-red-500/30 bg-red-500/[0.06] p-4 text-sm text-red-400">
+              {error}
+            </div>
+          )}
 
-          <button
-            type="submit"
-            disabled={saving}
-            className="bg-ember px-8 py-4 text-[10px] uppercase tracking-[0.2em] text-obsidian transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {saving ? 'Saving settings...' : 'Save dealership settings'}
-          </button>
+          {success && (
+            <div className="mb-5 border border-teal/30 bg-teal/[0.06] p-4 text-sm text-teal">
+              ✓ {success}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-5">
+            <p className="text-[10px] uppercase tracking-[0.18em] text-titanium">
+              Changes are saved to your dealership database.
+            </p>
+
+            <button
+              type="submit"
+              disabled={saving}
+              className="bg-ember px-8 py-4 text-[10px] uppercase tracking-[0.2em] text-obsidian transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {saving ? 'Saving settings...' : 'Save dealership settings'}
+            </button>
+          </div>
         </div>
       </form>
     </motion.section>
