@@ -6,6 +6,7 @@ import { ThemeSupa } from '@supabase/auth-ui-shared'
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
 import { supabase } from '@/lib/supabase'
 import AddVehicleForm from '@/components/admin/AddVehicleForm'
+import DealershipSettingsForm from '@/components/admin/DealershipSettingsForm'
 
 type VehicleRow = {
   id: string
@@ -52,7 +53,7 @@ export default function Admin() {
   const [checking, setChecking] = useState(true)
 
   const [page, setPage] = useState<
-    'dashboard' | 'inventory' | 'add-vehicle' | 'edit-vehicle'
+    'dashboard' | 'inventory' | 'add-vehicle' | 'edit-vehicle' | 'settings'
   >('dashboard')
 
   const [selectedVehicle, setSelectedVehicle] = useState<VehicleRow | null>(null)
@@ -79,7 +80,7 @@ export default function Admin() {
       return
     }
 
-    setRefreshKey((value) => value + 1)
+    setRefreshKey(value => value + 1)
   }
 
   const deleteVehicle = async (vehicle: VehicleRow) => {
@@ -103,7 +104,7 @@ export default function Admin() {
       return
     }
 
-    setRefreshKey((value) => value + 1)
+    setRefreshKey(value => value + 1)
   }
 
   useEffect(() => {
@@ -117,7 +118,7 @@ export default function Admin() {
     })
 
     const { data: listener } = supabase.auth.onAuthStateChange(
-      (_event, newSession) => setSession(newSession),
+      (_event, newSession) => setSession(newSession)
     )
 
     return () => listener.subscription.unsubscribe()
@@ -374,6 +375,19 @@ export default function Admin() {
                 </button>
               </div>
             </motion.section>
+          ) : page === 'settings' ? (
+            <motion.section
+              key="settings"
+              variants={pageVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              className="mx-auto max-w-[1440px] px-6 py-14 md:px-12 md:py-20 lg:px-20"
+            >
+              <DealershipSettingsForm
+                onBack={() => setPage('dashboard')}
+              />
+            </motion.section>
           ) : page === 'inventory' ? (
             <motion.section
               key="inventory"
@@ -424,7 +438,7 @@ export default function Admin() {
 
                 <motion.button
                   variants={rise}
-                  onClick={() => setRefreshKey((value) => value + 1)}
+                  onClick={() => setRefreshKey(value => value + 1)}
                   whileHover={{
                     y: -3,
                     borderColor: '#087E7D',
@@ -509,7 +523,7 @@ export default function Admin() {
                     animate="animate"
                     className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3"
                   >
-                    {vehicles.map((vehicle) => (
+                    {vehicles.map(vehicle => (
                       <motion.article
                         key={vehicle.id}
                         variants={rise}
@@ -616,7 +630,7 @@ export default function Admin() {
                 onCancel={() => setPage('dashboard')}
                 onSuccess={() => {
                   setPage('inventory')
-                  setRefreshKey((value) => value + 1)
+                  setRefreshKey(value => value + 1)
                 }}
               />
             </motion.section>
@@ -638,7 +652,7 @@ export default function Admin() {
                 onSuccess={() => {
                   setSelectedVehicle(null)
                   setPage('inventory')
-                  setRefreshKey((value) => value + 1)
+                  setRefreshKey(value => value + 1)
                 }}
               />
             </motion.section>
@@ -763,15 +777,18 @@ export default function Admin() {
                   </p>
                 </motion.button>
 
-                <motion.div
+                <motion.button
                   variants={rise}
-                  className="min-h-64 bg-midnight/80 p-8 opacity-75 md:p-9"
+                  onClick={() => setPage('settings')}
+                  whileHover={{ backgroundColor: '#1A3048' }}
+                  whileTap={{ scale: 0.99 }}
+                  className="group min-h-64 w-full bg-midnight/80 p-8 text-left transition-colors duration-300 md:p-9"
                 >
                   <div className="mb-14 flex items-center justify-between">
                     <span className="text-[10px] tracking-[0.25em] text-titanium">
                       03 / WORKSPACE
                     </span>
-                    <span className="text-xl text-titanium/50">⚙</span>
+                    <span className="text-xl text-teal">⚙</span>
                   </div>
 
                   <h2 className="font-serif text-3xl font-light text-white">
@@ -779,13 +796,13 @@ export default function Admin() {
                   </h2>
 
                   <p className="mt-3 max-w-xs text-sm leading-6 text-titanium">
-                    Manage your dealership workspace.
+                    Manage your dealership details, contact information and social links.
                   </p>
 
-                  <p className="mt-8 text-[9px] tracking-[0.25em] text-titanium/60">
-                    COMING NEXT
+                  <p className="mt-8 text-[9px] tracking-[0.25em] text-teal">
+                    OPEN SETTINGS →
                   </p>
-                </motion.div>
+                </motion.button>
               </motion.div>
 
               <motion.footer
